@@ -59,6 +59,9 @@ defmodule Explorer.Chain.TokenTransfer.Schema do
         field(:index_in_batch, :integer, virtual: true)
         field(:reverse_index_in_batch, :integer, virtual: true)
         field(:token_decimals, :decimal, virtual: true)
+        # ERC-8056 multiplier in force when this transfer happened, resolved by
+        # `Explorer.Chain.Token.UIMultiplierChange.put_ui_multipliers/2`
+        field(:ui_multiplier, :decimal, virtual: true)
         field(:token_type, :string)
         field(:block_consensus, :boolean)
         field(:token_instance, :any, virtual: true) :: Instance.t() | nil
@@ -157,6 +160,17 @@ defmodule Explorer.Chain.TokenTransfer do
   alias Explorer.{PagingOptions, QueryHelper, Repo}
 
   @default_paging_options %PagingOptions{page_size: 50}
+
+  @participant_address_fields [
+    {:from_address_hash, :from_address},
+    {:to_address_hash, :to_address}
+  ]
+
+  @participant_necessity_by_association %{
+    :scam_badge => :optional,
+    :names => :optional,
+    Implementation.proxy_implementations_association() => :optional
+  }
 
   @typep paging_options :: {:paging_options, PagingOptions.t()}
   @typep api? :: {:api?, true | false}
@@ -301,23 +315,16 @@ defmodule Explorer.Chain.TokenTransfer do
         []
 
       _ ->
-        preloads =
-          DenormalizationHelper.extend_transaction_preload([
-            :transaction,
-            [token: reputation_association()],
-            [from_address: [:scam_badge, :names, :smart_contract, Implementation.proxy_implementations_association()]],
-            [to_address: [:scam_badge, :names, :smart_contract, Implementation.proxy_implementations_association()]]
-          ])
-
         only_consensus_transfers_query()
         |> where([tt], tt.token_contract_address_hash == ^token_address_hash)
         |> where([tt], fragment("? @> ARRAY[?::decimal]", tt.token_ids, ^Decimal.new(token_id)))
         |> where([tt], not is_nil(tt.block_number))
-        |> preload(^preloads)
+        |> preload(^non_address_preloads())
         |> order_by([tt], desc: tt.block_number, desc: tt.log_index)
         |> page_token_transfer(paging_options)
         |> limit(^paging_options.page_size)
         |> Chain.select_repo(options).all()
+        |> preload_participants(options)
     end
   end
 
@@ -334,23 +341,38 @@ defmodule Explorer.Chain.TokenTransfer do
         []
 
       _ ->
-        preloads =
-          DenormalizationHelper.extend_transaction_preload([
-            :transaction,
-            [token: reputation_association()],
-            [from_address: [:scam_badge, :names, :smart_contract, Implementation.proxy_implementations_association()]],
-            [to_address: [:scam_badge, :names, :smart_contract, Implementation.proxy_implementations_association()]]
-          ])
-
         only_consensus_transfers_query()
-        |> preload(^preloads)
+        |> preload(^non_address_preloads())
         |> order_by([tt], desc: tt.block_number, desc: tt.log_index)
         |> maybe_filter_by_token_type(token_type)
         |> ExplorerHelper.maybe_hide_scam_addresses_for_token_transfers(options)
         |> page_token_transfer(paging_options)
         |> limit(^paging_options.page_size)
         |> Chain.select_repo(options).all()
+        |> preload_participants(options)
     end
+  end
+
+  # Everything but the `from`/`to` addresses, which `preload_participants/2`
+  # loads afterwards.
+  defp non_address_preloads do
+    DenormalizationHelper.extend_transaction_preload([
+      :transaction,
+      [token: reputation_association()]
+    ])
+  end
+
+  # Loads the address info of every `from`/`to` participant of the page in one
+  # pass, deduplicating addresses shared between transfers and between the two
+  # roles of the same transfer. Preloading it per role instead repeats the
+  # `addresses` query and every one of these associations twice.
+  defp preload_participants(token_transfers, options) do
+    Chain.preload_address_participants(
+      token_transfers,
+      @participant_address_fields,
+      @participant_necessity_by_association,
+      options
+    )
   end
 
   @doc """
@@ -727,26 +749,37 @@ defmodule Explorer.Chain.TokenTransfer do
     Repo.all(query, timeout: :infinity)
   end
 
-  # credo:disable-for-next-line Credo.Check.Refactor.CyclomaticComplexity
   defp token_transfer_log_filter_dynamic do
     base_filter =
-      dynamic(
-        [log: l],
-        l.first_topic == ^@constant or
-          l.first_topic == ^@erc1155_single_transfer_signature or
-          l.first_topic == ^@erc1155_batch_transfer_signature
-      )
+      Log.topic_filter_dynamic(:first_topic, [
+        @constant,
+        @erc1155_single_transfer_signature,
+        @erc1155_batch_transfer_signature
+      ])
 
     case chain_type() do
       :arc ->
+        erc20_transfer_filter = Log.topic_filter_dynamic(:first_topic, [@constant])
+
+        arc_native_coin_filter =
+          Log.topic_filter_dynamic(:first_topic, [
+            @arc_native_coin_transferred_event,
+            @arc_native_coin_minted_event,
+            @arc_native_coin_burned_event
+          ])
+
+        # An address match gives `NULL` for logs that keep the address in the
+        # other field, and `NOT` would keep it `NULL` and drop such logs, so the
+        # matches are coalesced to `false`.
+        arc_native_token_filter =
+          dynamic(coalesce(^Log.address_match_dynamic(arc_native_token_address()), false))
+
+        arc_native_token_system_filter =
+          dynamic(coalesce(^Log.address_match_dynamic(arc_native_token_system_address()), false))
+
         dynamic(
-          [log: l],
-          (^base_filter and
-             not (l.first_topic == ^@constant and l.address_hash == ^arc_native_token_address())) or
-            ((l.first_topic == ^@arc_native_coin_transferred_event or
-                l.first_topic == ^@arc_native_coin_minted_event or
-                l.first_topic == ^@arc_native_coin_burned_event) and
-               l.address_hash == ^arc_native_token_system_address())
+          (^base_filter and not (^erc20_transfer_filter and ^arc_native_token_filter)) or
+            (^arc_native_coin_filter and ^arc_native_token_system_filter)
         )
 
       _ ->
@@ -870,32 +903,36 @@ defmodule Explorer.Chain.TokenTransfer do
   end
 
   # TODO: remove this clause along with token transfer denormalization
-  defp do_token_transfer_amount_for_api(%Token{type: "ERC-20"}, nil, nil, nil, _token_ids) do
+  defp do_token_transfer_amount_for_api(%Token{type: type}, nil, nil, nil, _token_ids)
+       when type in ["ERC-20", "ERC-8056"] do
     {:ok, nil}
   end
 
-  defp do_token_transfer_amount_for_api(_token, "ERC-20", nil, nil, _token_ids) do
+  defp do_token_transfer_amount_for_api(_token, token_type, nil, nil, _token_ids)
+       when token_type in ["ERC-20", "ERC-8056"] do
     {:ok, nil}
   end
 
   # TODO: remove this clause along with token transfer denormalization
   defp do_token_transfer_amount_for_api(
-         %Token{type: "ERC-20", decimals: decimals},
+         %Token{type: type, decimals: decimals},
          nil,
          amount,
          _amounts,
          _token_ids
-       ) do
+       )
+       when type in ["ERC-20", "ERC-8056"] do
     {:ok, amount, decimals}
   end
 
   defp do_token_transfer_amount_for_api(
          %Token{decimals: decimals},
-         "ERC-20",
+         token_type,
          amount,
          _amounts,
          _token_ids
-       ) do
+       )
+       when token_type in ["ERC-20", "ERC-8056"] do
     {:ok, amount, decimals}
   end
 

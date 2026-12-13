@@ -156,6 +156,7 @@ defmodule Explorer.Chain.TokenTransfer do
   alias Explorer.Chain
   alias Explorer.Chain.{DenormalizationHelper, Hash, Log, Token, TokenTransfer}
   alias Explorer.Chain.SmartContract.Proxy.Models.Implementation
+  alias Explorer.Chain.ZkSync.ViaNativeToken
   alias Explorer.Helper, as: ExplorerHelper
   alias Explorer.{PagingOptions, QueryHelper, Repo}
 
@@ -293,7 +294,7 @@ defmodule Explorer.Chain.TokenTransfer do
         preloads =
           DenormalizationHelper.extend_transaction_preload([
             :transaction,
-            [token: reputation_association()]
+            ViaNativeToken.token_preload(token: reputation_association())
           ])
 
         only_consensus_transfers_query()
@@ -358,7 +359,7 @@ defmodule Explorer.Chain.TokenTransfer do
   defp non_address_preloads do
     DenormalizationHelper.extend_transaction_preload([
       :transaction,
-      [token: reputation_association()]
+      ViaNativeToken.token_preload(token: reputation_association())
     ])
   end
 
@@ -649,7 +650,7 @@ defmodule Explorer.Chain.TokenTransfer do
       |> filter_by_direction(direction, address_hash)
       |> filter_by_token_address_hash(token_address_hash)
       |> order_by([tt], desc: tt.block_number, desc: tt.log_index)
-      |> join(:inner, [tt], token in assoc(tt, :token), as: :token)
+      |> ViaNativeToken.join_token()
       |> preload([token: token], [{:token, token}])
       |> filter_by_type(token_types)
       |> ExplorerHelper.maybe_hide_scam_addresses_for_token_transfers(options)

@@ -36,6 +36,7 @@ defmodule Indexer.Block.Fetcher do
   alias Indexer.Fetcher.TokenBalance.Historical, as: TokenBalanceHistorical
   alias Indexer.Fetcher.TokenInstance.Realtime, as: TokenInstanceRealtime
   alias Indexer.Fetcher.Zilliqa.Zrc2Tokens
+  alias Indexer.Fetcher.ZkSync.ViaNativeBalances
 
   alias Indexer.{Prometheus, TokenBalances, Tracer}
 
@@ -184,6 +185,8 @@ defmodule Indexer.Block.Fetcher do
          blocks = TransformBlocks.transform_blocks(blocks_params),
          {:receipts, {:ok, receipt_params}} <- {:receipts, Receipts.fetch(state, transactions_params_without_receipts)},
          %{logs: receipt_logs, receipts: receipts} = receipt_params,
+         {:via_balances, {:ok, via_balances}} <-
+           {:via_balances, ViaNativeBalances.fetch(filtered_fetched_blocks, receipt_logs, json_rpc_named_arguments)},
          transactions_with_receipts = Receipts.put(transactions_params_without_receipts, receipts),
          celo_epoch_logs = CeloEpochLogs.fetch(blocks, json_rpc_named_arguments),
          logs = maybe_set_new_log_index(receipt_logs) ++ celo_epoch_logs,
@@ -234,7 +237,8 @@ defmodule Indexer.Block.Fetcher do
              transactions_params: transactions_with_receipts,
              withdrawals: withdrawals_params
            }
-           |> AddressCoinBalances.params_set(),
+           |> AddressCoinBalances.params_set()
+           |> MapSet.union(via_balances),
          beneficiaries_with_gas_payment =
            beneficiaries_with_gas_payment(blocks, beneficiary_params_set, transactions_with_receipts),
          token_transfers_with_token = token_transfers_merge_token(token_transfers, tokens),

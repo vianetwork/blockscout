@@ -5,6 +5,7 @@ defmodule Indexer.Transform.AddressTokenBalances do
   """
 
   import Explorer.Chain.SmartContract, only: [burn_address_hash_string: 0]
+  import Explorer.Chain.ZkSync.ViaNativeToken, only: [without_native: 1]
 
   def params_set(%{} = import_options) do
     Enum.reduce(import_options, MapSet.new(), &reducer/2)
@@ -12,6 +13,7 @@ defmodule Indexer.Transform.AddressTokenBalances do
 
   defp reducer({:token_transfers_params, token_transfers_params}, initial) when is_list(token_transfers_params) do
     token_transfers_params
+    |> without_native()
     |> Enum.reduce(initial, fn %{
                                  block_number: block_number,
                                  from_address_hash: from_address_hash,

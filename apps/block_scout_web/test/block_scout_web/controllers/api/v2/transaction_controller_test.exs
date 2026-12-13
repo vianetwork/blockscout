@@ -12,6 +12,7 @@ defmodule BlockScoutWeb.API.V2.TransactionControllerTest do
   alias Explorer.Account.{Identity, WatchlistAddress}
   alias Explorer.Chain.{Address, InternalTransaction, Log, Token, TokenTransfer, Transaction, Wei}
   alias Explorer.Chain.Beacon.Deposit, as: BeaconDeposit
+  alias Explorer.Chain.ZkSync.ViaNativeToken
   alias Explorer.{Repo, TestHelper}
 
   setup do
@@ -1792,6 +1793,8 @@ defmodule BlockScoutWeb.API.V2.TransactionControllerTest do
     end
   end
 
+  defp coin_changes_without_logs(evm_count), do: if(ViaNativeToken.enabled?(), do: 0, else: evm_count)
+
   describe "/transactions/{transaction_hash}/state-changes" do
     test "return 404 on non existing transaction", %{conn: conn} do
       transaction = build(:transaction)
@@ -1855,7 +1858,7 @@ defmodule BlockScoutWeb.API.V2.TransactionControllerTest do
       request = get(conn, "/api/v2/transactions/#{to_string(transaction.hash)}/state-changes")
 
       assert response = json_response(request, 200)
-      assert Enum.count(response["items"]) == 3
+      assert Enum.count(response["items"]) == coin_changes_without_logs(3)
     end
 
     test "does not include internal transaction with index 0", %{conn: conn} do
@@ -1914,7 +1917,7 @@ defmodule BlockScoutWeb.API.V2.TransactionControllerTest do
       request = get(conn, "/api/v2/transactions/#{to_string(transaction.hash)}/state-changes")
 
       assert response = json_response(request, 200)
-      assert Enum.count(response["items"]) == 3
+      assert Enum.count(response["items"]) == coin_changes_without_logs(3)
     end
 
     test "return entries from internal transaction", %{conn: conn} do
@@ -2009,7 +2012,7 @@ defmodule BlockScoutWeb.API.V2.TransactionControllerTest do
       request = get(conn, "/api/v2/transactions/#{to_string(transaction.hash)}/state-changes")
 
       assert response = json_response(request, 200)
-      assert Enum.count(response["items"]) == 5
+      assert Enum.count(response["items"]) == coin_changes_without_logs(5)
     end
 
     test "return state changes with token transfers and verify token is correctly loaded", %{conn: conn} do
@@ -2421,7 +2424,7 @@ defmodule BlockScoutWeb.API.V2.TransactionControllerTest do
       request = get(conn, "/api/v2/transactions/#{to_string(transaction.hash)}/state-changes")
 
       assert response = json_response(request, 200)
-      assert Enum.count(response["items"]) == 5
+      assert Enum.count(response["items"]) == coin_changes_without_logs(5)
     end
 
     test "return state changes with ERC-7984 token transfer", %{conn: conn} do
@@ -2488,7 +2491,7 @@ defmodule BlockScoutWeb.API.V2.TransactionControllerTest do
       request = get(conn, "/api/v2/transactions/#{to_string(transaction.hash)}/state-changes")
 
       assert response = json_response(request, 200)
-      assert Enum.count(response["items"]) == 5
+      assert Enum.count(response["items"]) == 2 + coin_changes_without_logs(3)
     end
   end
 

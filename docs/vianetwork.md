@@ -80,10 +80,10 @@ destroys batch-local execution times; reapplying it cannot recover them.
 
 ## Database connections
 
-The Via publisher sets `POOL_SIZE=30` for the main pool and
+The Via publisher sets `POOL_SIZE=40` for the main pool and
 `POOL_SIZE_API=35` for API reads. The combined backend opens both pools
 even when they share one database. This reduces the default connection
-count from 100 to 65. The larger API pool accommodates concurrent reads
+count from 100 to 75. The API pool accommodates concurrent reads
 for a page of address balances.
 
 For a local build from the upstream Dockerfile, set both variables at

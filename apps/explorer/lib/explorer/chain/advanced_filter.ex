@@ -24,6 +24,7 @@ defmodule Explorer.Chain.AdvancedFilter do
   }
 
   alias Explorer.Chain.Block.Reader.General, as: BlockGeneralReader
+  alias Explorer.Chain.ZkSync.ViaNativeToken
   alias Explorer.Utility.AddressIdToAddressHash
 
   @primary_key false
@@ -577,7 +578,7 @@ defmodule Explorer.Chain.AdvancedFilter do
     fn repo, repo_options ->
       filtered_and_paginated_query
       |> repo.all(repo_options)
-      |> repo.preload([:transaction, [token: Reputation.reputation_association()]])
+      |> repo.preload([:transaction, ViaNativeToken.token_preload(token: Reputation.reputation_association())])
     end
   end
 

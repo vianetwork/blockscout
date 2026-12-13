@@ -8,6 +8,8 @@ defmodule BlockScoutWeb.TransactionStateView do
 
   import Explorer.Chain.Transaction.StateChange, only: [fee_payer_loss: 1, from_loss: 1, has_diff?: 1, to_profit: 1]
 
+  def not_negative?(nil), do: false
+
   def not_negative?(%Wei{value: val}) do
     not Decimal.negative?(val)
   end

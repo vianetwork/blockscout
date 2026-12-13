@@ -63,6 +63,7 @@ defmodule BlockScoutWeb.Notifier do
   alias Explorer.Chain.Cache.Counters.{AddressesAggregates, AverageBlockTime, Helper}
   alias Explorer.Chain.Supply.RSK
   alias Explorer.Chain.Transaction.History.TransactionStats
+  alias Explorer.Chain.ZkSync.ViaNativeToken
   alias Explorer.SmartContract.{CompilerVersion, Solidity.CodeCompiler}
   alias Phoenix.View
   alias Timex.Duration
@@ -326,7 +327,7 @@ defmodule BlockScoutWeb.Notifier do
         relevant_transfers
         |> Repo.preload(
           DenormalizationHelper.extend_transaction_preload([
-            [token: Reputation.reputation_association()],
+            ViaNativeToken.token_preload(token: Reputation.reputation_association()),
             :transaction
           ])
         )

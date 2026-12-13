@@ -73,6 +73,7 @@ defmodule Explorer.Chain do
   alias Explorer.Chain.Health.Helper, as: HealthHelper
   alias Explorer.Chain.SmartContract.Proxy.Models.Implementation
   alias Explorer.Chain.Token.ScaledUIAmount
+  alias Explorer.Chain.ZkSync.ViaNativeToken
   alias Explorer.Helper, as: ExplorerHelper
 
   alias Explorer.Market.MarketHistoryCache
@@ -2069,7 +2070,7 @@ defmodule Explorer.Chain do
           transaction.hash == ^transaction_hash and token_transfer.block_hash == transaction.block_hash and
             token_transfer.block_number == transaction.block_number
         )
-        |> join(:inner, [tt], token in assoc(tt, :token), as: :token)
+        |> ViaNativeToken.join_token()
         |> preload([token: token], [{:token, token}])
         |> TokenTransfer.filter_by_type(token_type)
         |> ExplorerHelper.maybe_hide_scam_addresses_for_token_transfers(options)
@@ -2345,6 +2346,8 @@ defmodule Explorer.Chain do
   """
   @spec join_association(atom() | Ecto.Query.t(), term(), :optional | :required) :: Ecto.Query.t()
   def join_association(query, preload_spec, necessity) do
+    preload_spec = ViaNativeToken.token_preload(preload_spec)
+
     with {association, nested_preloads} <- join_target(preload_spec),
          true <- joinable?(query, association) do
       join_and_preload(query, association, nested_preloads, necessity)
@@ -2644,7 +2647,7 @@ defmodule Explorer.Chain do
 
     query =
       from(
-        t in Token,
+        t in ViaNativeToken.tokens(),
         where: t.contract_address_hash == ^hash
       )
 

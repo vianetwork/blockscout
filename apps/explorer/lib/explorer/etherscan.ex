@@ -12,6 +12,7 @@ defmodule Explorer.Etherscan do
   alias Explorer.Chain.Address.{CurrentTokenBalance, TokenBalance}
   alias Explorer.Chain.{Block, DenormalizationHelper, Hash, InternalTransaction, TokenTransfer, Transaction}
   alias Explorer.Chain.Transaction.History.TransactionStats
+  alias Explorer.Chain.ZkSync.ViaNativeToken
   alias Explorer.Etherscan.Logs
 
   @default_options %{
@@ -475,7 +476,7 @@ defmodule Explorer.Etherscan do
       ) do
     query =
       from(
-        ctb in CurrentTokenBalance,
+        ctb in ViaNativeToken.balances(contract_address_hash),
         where: ctb.token_contract_address_hash == ^contract_address_hash,
         where: ctb.address_hash == ^address_hash,
         limit: 1,

@@ -102,6 +102,7 @@ defmodule Explorer.Chain.Token do
   alias Explorer.Chain.Cache.{BackgroundMigrations, BlockNumber}
   alias Explorer.Chain.Cache.Counters.TokenCounters
   alias Explorer.Chain.Import.Runner
+  alias Explorer.Chain.ZkSync.ViaNativeToken
   alias Explorer.Helper, as: ExplorerHelper
   alias Explorer.Repo
   alias Explorer.SmartContract.Helper
@@ -439,7 +440,7 @@ defmodule Explorer.Chain.Token do
       })
 
     sorted_paginated_query =
-      Token
+      ViaNativeToken.tokens()
       |> Chain.join_associations(necessity_by_association)
       |> ExplorerHelper.maybe_hide_scam_addresses_with_select(:contract_address_hash, options)
       |> apply_filter(token_type)
@@ -514,7 +515,7 @@ defmodule Explorer.Chain.Token do
   def get_by_contract_address_hash(hash, options) do
     necessity_by_association = Keyword.get(options, :necessity_by_association, %{})
 
-    __MODULE__
+    ViaNativeToken.tokens()
     |> where([t], t.contract_address_hash == ^hash)
     |> Chain.join_associations(necessity_by_association)
     |> Chain.select_repo(options).one()
@@ -528,7 +529,7 @@ defmodule Explorer.Chain.Token do
   def get_by_contract_address_hashes(hashes, options) do
     necessity_by_association = Keyword.get(options, :necessity_by_association, %{})
 
-    __MODULE__
+    ViaNativeToken.tokens()
     |> where([t], t.contract_address_hash in ^hashes)
     |> Chain.join_associations(necessity_by_association)
     |> Chain.select_repo(options).all()

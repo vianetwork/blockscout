@@ -24,6 +24,7 @@ defmodule BlockScoutWeb.Models.TransactionStateHelper do
 
   alias Explorer.Chain.Cache.StateChanges
   alias Explorer.Chain.Transaction.StateChange
+  alias Explorer.Chain.ZkSync.{ViaNativeToken, ViaStateChanges}
   alias Indexer.Fetcher.OnDemand.CoinBalance, as: CoinBalanceOnDemand
   alias Indexer.Fetcher.OnDemand.TokenBalance, as: TokenBalanceOnDemand
 
@@ -82,6 +83,7 @@ defmodule BlockScoutWeb.Models.TransactionStateHelper do
     transaction =
       block_transactions
       |> Enum.find(&(&1.hash == transaction.hash))
+      |> Map.update!(:token_transfers, &ViaNativeToken.without_native/1)
       |> Repo.preload(
         [
           token_transfers: [
@@ -101,12 +103,14 @@ defmodule BlockScoutWeb.Models.TransactionStateHelper do
 
     previous_block_number = BlockNumberHelper.previous_block_number(transaction.block_number)
 
-    coin_balances_before_block = transaction_to_coin_balances(transaction, previous_block_number, options)
-
-    coin_balances_before_transaction =
-      StateChange.coin_balances_before(transaction, block_transactions, coin_balances_before_block)
-
-    native_coin_entries = StateChange.native_coin_entries(transaction, coin_balances_before_transaction)
+    native_coin_entries =
+      if ViaNativeToken.enabled?() do
+        ViaStateChanges.entries(transaction, options)
+      else
+        initial = transaction_to_coin_balances(transaction, previous_block_number, options)
+        balances = StateChange.coin_balances_before(transaction, block_transactions, initial)
+        StateChange.native_coin_entries(transaction, balances)
+      end
 
     token_balances_before =
       transaction.token_transfers

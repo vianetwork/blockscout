@@ -18,6 +18,7 @@ defmodule Explorer.Chain.Address.CurrentTokenBalance do
   alias Explorer.Chain.{Address, Block, Hash, Token}
   alias Explorer.Chain.Address.TokenBalance
   alias Explorer.Chain.Cache.BackgroundMigrations
+  alias Explorer.Chain.ZkSync.ViaNativeToken
   alias Explorer.Utility.MissingBalanceOfToken
 
   @default_paging_options %PagingOptions{page_size: 50}
@@ -166,7 +167,7 @@ defmodule Explorer.Chain.Address.CurrentTokenBalance do
   """
   def token_holders_query_for_count(token_contract_address_hash) do
     from(
-      ctb in __MODULE__,
+      ctb in ViaNativeToken.balances(token_contract_address_hash),
       where: ctb.token_contract_address_hash == ^token_contract_address_hash,
       where: ctb.address_hash != ^@burn_address_hash,
       where: ctb.value > 0 or ctb.token_type == "ERC-7984"
@@ -295,7 +296,7 @@ defmodule Explorer.Chain.Address.CurrentTokenBalance do
   def last_token_balance(address_hash, token_contract_address_hash) do
     query =
       from(
-        tb in __MODULE__,
+        tb in ViaNativeToken.balances(token_contract_address_hash),
         where: tb.token_contract_address_hash == ^token_contract_address_hash,
         where: tb.address_hash == ^address_hash,
         select: tb.value
@@ -358,7 +359,7 @@ defmodule Explorer.Chain.Address.CurrentTokenBalance do
   """
   def token_holders_query(token_contract_address_hash) do
     from(
-      tb in __MODULE__,
+      tb in ViaNativeToken.balances(token_contract_address_hash),
       where: tb.token_contract_address_hash == ^token_contract_address_hash,
       where: tb.address_hash != ^@burn_address_hash,
       where: tb.value > 0 or tb.token_type == "ERC-7984"

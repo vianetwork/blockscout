@@ -41,8 +41,8 @@ defmodule Explorer.Chain.Transaction.StateChange do
           coin_or_token_transfers: :coin | [TokenTransfer.t()],
           address: Address.t(),
           token_id: nil | non_neg_integer(),
-          balance_before: Wei.t() | Decimal.t(),
-          balance_after: Wei.t() | Decimal.t(),
+          balance_before: Wei.t() | Decimal.t() | nil,
+          balance_after: Wei.t() | Decimal.t() | nil,
           balance_diff: Wei.t() | Decimal.t(),
           miner?: boolean(),
           ui_multiplier: Decimal.t() | nil

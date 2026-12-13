@@ -30,6 +30,7 @@ defmodule Explorer.Chain.Search do
     UserOperation
   }
 
+  alias Explorer.Chain.ZkSync.ViaNativeToken
   alias Explorer.MicroserviceInterfaces.{ContractsInfo, Metadata, TACOperationLifecycle}
 
   use Utils.CompileTimeEnvHelper, chain_type: [:explorer, :chain_type]
@@ -592,7 +593,7 @@ defmodule Explorer.Chain.Search do
 
   defp search_token_by_symbol_or_name_query(term, paging_options, options) do
     base_query =
-      from(token in Token,
+      from(token in ViaNativeToken.tokens(),
         as: :token,
         left_join: smart_contract in SmartContract,
         as: :smart_contract,
@@ -609,7 +610,7 @@ defmodule Explorer.Chain.Search do
 
   defp search_token_by_address_hash_query(address_hash, options) do
     query =
-      from(token in Token,
+      from(token in ViaNativeToken.tokens(),
         as: :token,
         left_join: smart_contract in SmartContract,
         as: :smart_contract,

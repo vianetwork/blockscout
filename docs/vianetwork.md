@@ -77,3 +77,16 @@ historical data from the configured node.
 
 For a binary rollback, retain the additive column. Rolling the migration down
 destroys batch-local execution times; reapplying it cannot recover them.
+
+## Database connections
+
+The Via publisher sets `POOL_SIZE=40` for the main pool and
+`POOL_SIZE_API=35` for API reads. The combined backend opens both pools
+even when they share one database. This reduces the default connection
+count from 100 to 75. The API pool accommodates concurrent reads
+for a page of address balances.
+
+For a local build from the upstream Dockerfile, set both variables at
+runtime to match the Via image. Check API latency, indexing lag and
+connection checkout errors during catch-up. To restore the original
+capacity, set both variables to `50` and recreate the backend container.

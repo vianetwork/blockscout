@@ -56,7 +56,7 @@ jobs:
       - name: Set Via database pool defaults
         run: |
           cp docker/Dockerfile "$RUNNER_TEMP/Dockerfile.via"
-          printf '\nENV POOL_SIZE=30 POOL_SIZE_API=15\n' >> "$RUNNER_TEMP/Dockerfile.via"
+          printf '\nENV POOL_SIZE=30 POOL_SIZE_API=35\n' >> "$RUNNER_TEMP/Dockerfile.via"
 
       - name: Build combined zkSync API and indexer
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
@@ -88,7 +88,7 @@ jobs:
             test "$CHAIN_TYPE" = zksync
             test "$DISABLE_API" = false
             test "$POOL_SIZE" = 30
-            test "$POOL_SIZE_API" = 15
+            test "$POOL_SIZE_API" = 35
             test -r "/app/releases/$RELEASE_VERSION/config_helper.exs"
             test -r /app/config/config_helper.exs
             test -x /app/bin/blockscout

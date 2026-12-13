@@ -22,6 +22,8 @@ defmodule Explorer.GraphQL do
     Transaction
   }
 
+  alias Explorer.Chain.ZkSync.ViaNativeToken
+
   @api_true [api?: true]
 
   @doc """
@@ -93,7 +95,7 @@ defmodule Explorer.GraphQL do
   """
   @spec get_token(map()) :: {:ok, Token.t()} | {:error, String.t()}
   def get_token(%{contract_address_hash: _} = clauses) do
-    if token = Repo.replica().get_by(Token, clauses) do
+    if token = Repo.replica().get_by(ViaNativeToken.tokens(), clauses) do
       {:ok, token}
     else
       {:error, "Token not found."}
